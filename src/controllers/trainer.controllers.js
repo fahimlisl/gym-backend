@@ -330,12 +330,14 @@ const fetchSponsorOfTrainers = asyncHandler(async (req, res) => {
   );
 });
 
-export { logOutTrainer, loginTrainier, registerTrainer };
 export {
   editTrainer,
   destroyTrainer,
   fetchAllTrainer,
   fetchParticularTrainer,
   fetchAssignedStudents,
-  fetchSponsorOfTrainers
+  fetchSponsorOfTrainers,
+  logOutTrainer,
+  loginTrainier,
+  registerTrainer
 };

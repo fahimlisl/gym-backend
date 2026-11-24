@@ -315,19 +315,33 @@ const registerUser = asyncHandler(async (req, res) => {
       year: "numeric",
     });
 
-    const welcomeMsg =
-      `🎉 Welcome to the Alpha Gym Family, ${username}!\n\n` +
-      `Your gym membership has been activated successfully. Here are your details:\n\n` +
-      `📋 Plan : ${planName.toUpperCase()}\n` +
-      `📅 Start : ${start}\n` +
-      `📅 Valid Till : ${end}\n` +
-      `💰 Total Paid : ₹${totalAmount}\n` +
-      `Your Login credentials are Phone Number : ${phoneNumber} or Email : ${email} and Password : *${defaultPassword}* `+
-      `We recommend you changing your password after first login`+
-      (coupon ? `🏷️ Coupon Used : ${coupon} (₹${subscriptionDiscountAmount} off)\n` : "") +
-      `\nGet ready to crush your fitness goals! 💪😊\n` +
-      `If you have any questions, feel free to reach out.\n\n` +
-      `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+    // const welcomeMsg =
+    //   `🎉 Welcome to the Alpha Gym Family, ${username}!\n\n` +
+    //   `Your gym membership has been activated successfully. Here are your details:\n\n` +
+    //   `📋 Plan : ${planName.toUpperCase()}\n` +
+    //   `📅 Start : ${start}\n` +
+    //   `📅 Valid Till : ${end}\n` +
+    //   `💰 Total Paid : ₹${totalAmount}\n` +
+    //   `Your Login credentials are Phone Number : ${phoneNumber} or Email : ${email} and Password : *${defaultPassword}* `+
+    //   `We recommend you changing your password after first login`+
+    //   (coupon ? `🏷️ Coupon Used : ${coupon} (₹${subscriptionDiscountAmount} off)\n` : "") +
+    //   `\nGet ready to crush your fitness goals! 💪😊\n` +
+    //   `If you have any questions, feel free to reach out.\n\n` +
+    //   `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+
+    const welcomeMsg = 
+        `🎉 আলফা জিম পরিবারে স্বাগতম, ${username}!\n\n` +
+        `আপনার জিম সদস্যপদ সফলভাবে সক্রিয় করা হয়েছে। এখানে আপনার বিবরণ রয়েছে:\n\n` +
+        `📋 প্ল্যান : ${planName.toUpperCase()}\n` +
+        `📅 শুরু : ${start}\n` +
+        `📅 মেয়াদ শেষ : ${end}\n` +
+        `💰 মোট প্রদত্ত : ₹${totalAmount}\n` +
+        `আপনার লগইন তথ্য — ফোন নম্বর : ${phoneNumber} অথবা ইমেইল : ${email} এবং পাসওয়ার্ড : *${defaultPassword}* `+
+        `আমরা প্রথম লগইনের পরে আপনার পাসওয়ার্ড পরিবর্তন করার পরামর্শ দিচ্ছি`+
+        (coupon ? `🏷️ ব্যবহৃত কুপন : ${coupon} (₹${subscriptionDiscountAmount} ছাড়)\n` : "") +
+        `\nআপনার ফিটনেস লক্ষ্য অর্জনের জন্য প্রস্তুত হন! 💪😊\n` +
+        `যদি আপনার কোনো প্রশ্ন থাকে, নির্দ্বিধায় আমাদের সাথে যোগাযোগ করুন।\n\n` +
+        `– দ্য আলফা (A) ফিটনেস অ্যান্ড এডুকেশন 💚`;
 
     await sendWhatsAppMessage(phoneNumber, welcomeMsg);
     console.log(`Welcome WhatsApp sent to ${phoneNumber}`);
@@ -695,16 +709,27 @@ const renewalSubscription = asyncHandler(async (req, res) => {
       day: "numeric", month: "long", year: "numeric",
     });
 
+    // const msg =
+    //   `🎉 Membership Renewed, ${user.username}!\n\n` +
+    //   `Your gym membership has been successfully renewed.\n\n` +
+    //   `📋 Plan : ${plan.duration.toUpperCase()}\n` +
+    //   `📅 Start : ${startStr}\n` +
+    //   `📅 Valid Till : ${endStr}\n` +
+    //   `💰 Amount Paid : ₹${final}\n` +
+    //   (coupon ? `🏷️ Coupon Used : ${coupon} (₹${subscriptionDiscountAmount} off)\n` : "") +
+    //   `\nThank you for continuing your fitness journey with us! 💪😊\n\n` +
+    //   `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+
     const msg =
-      `🎉 Membership Renewed, ${user.username}!\n\n` +
-      `Your gym membership has been successfully renewed.\n\n` +
-      `📋 Plan : ${plan.duration.toUpperCase()}\n` +
-      `📅 Start : ${startStr}\n` +
-      `📅 Valid Till : ${endStr}\n` +
-      `💰 Amount Paid : ₹${final}\n` +
-      (coupon ? `🏷️ Coupon Used : ${coupon} (₹${subscriptionDiscountAmount} off)\n` : "") +
-      `\nThank you for continuing your fitness journey with us! 💪😊\n\n` +
-      `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+        `🎉 সদস্যপদ নবায়ন হয়েছে, ${user.username}!\n\n` +
+        `আপনার জিম সদস্যপদ সফলভাবে নবায়ন করা হয়েছে।\n\n` +
+        `📋 প্ল্যান : ${plan.duration.toUpperCase()}\n` +
+        `📅 শুরু : ${startStr}\n` +
+        `📅 মেয়াদ শেষ : ${endStr}\n` +
+        `💰 প্রদত্ত পরিমাণ : ₹${final}\n` +
+        (coupon ? `🏷️ ব্যবহৃত কুপন : ${coupon} (₹${subscriptionDiscountAmount} ছাড়)\n` : "") +
+        `\nআমাদের সাথে আপনার ফিটনেস যাত্রা চালিয়ে যাওয়ার জন্য ধন্যবাদ! 💪😊\n\n` +
+        `– দ্য আলফা (A) ফিটনেস অ্যান্ড এডুকেশন 💚`;
 
     await sendWhatsAppMessage(user.phoneNumber, msg);
     console.log(`Renewal WhatsApp sent to ${user.phoneNumber}`);
@@ -1073,17 +1098,29 @@ const assignPT = asyncHandler(async (req, res) => {
       day: "numeric", month: "long", year: "numeric",
     });
 
-    const msg =
-      `🏋️ Personal Training Activated, ${user.username}!\n\n` +
-      `Your personal training subscription has been activated.\n\n` +
-      `📋 Plan : ${plan.duration.toUpperCase()}\n` +
-      `👤 Trainer : ${trainer?.fullName || "Your Trainer"}\n` +
-      `📅 Start : ${startStr}\n` +
-      `📅 Valid Till : ${endStr}\n` +
-      `💰 Amount Paid : ₹${final}\n` +
-      (coupon ? `🏷️ Coupon Used : ${coupon} (₹${discount} off)\n` : "") +
-      `\nGet ready for personalised workouts and faster results! 🔥\n\n` +
-      `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+    // const msg =
+    //   `🏋️ Personal Training Activated, ${user.username}!\n\n` +
+    //   `Your personal training subscription has been activated.\n\n` +
+    //   `📋 Plan : ${plan.duration.toUpperCase()}\n` +
+    //   `👤 Trainer : ${trainer?.fullName || "Your Trainer"}\n` +
+    //   `📅 Start : ${startStr}\n` +
+    //   `📅 Valid Till : ${endStr}\n` +
+    //   `💰 Amount Paid : ₹${final}\n` +
+    //   (coupon ? `🏷️ Coupon Used : ${coupon} (₹${discount} off)\n` : "") +
+    //   `\nGet ready for personalised workouts and faster results! 🔥\n\n` +
+    //   `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+
+    const msg = 
+        `🏋️ পার্সোনাল ট্রেনিং সক্রিয় হয়েছে, ${user.username}!\n\n` +
+        `আপনার পার্সোনাল ট্রেনিং সাবস্ক্রিপশন সক্রিয় করা হয়েছে।\n\n` +
+        `📋 প্ল্যান : ${plan.duration.toUpperCase()}\n` +
+        `👤 ট্রেনার : ${trainer?.fullName || "আপনার ট্রেনার"}\n` +
+        `📅 শুরু : ${startStr}\n` +
+        `📅 মেয়াদ শেষ : ${endStr}\n` +
+        `💰 প্রদত্ত পরিমাণ : ₹${final}\n` +
+        (coupon ? `🏷️ ব্যবহৃত কুপন : ${coupon} (₹${discount} ছাড়)\n` : "") +
+        `\nব্যক্তিগতকৃত ওয়ার্কআউট এবং দ্রুত ফলাফলের জন্য প্রস্তুত হন! 🔥\n\n` +
+        `– দ্য আলফা (A) ফিটনেস অ্যান্ড এডুকেশন 💚`;
 
     await sendWhatsAppMessage(user.phoneNumber, msg);
     console.log(`PT assignment WhatsApp sent to ${user.phoneNumber}`);
@@ -1275,17 +1312,29 @@ const renewalPtSub = asyncHandler(async (req, res) => {
     day: "numeric", month: "long", year: "numeric",
   });
 
-  const msg =
-    `🔄 PT Renewal Confirmed, ${user.username}!\n\n` +
-    `Your personal training subscription has been renewed.\n\n` +
-    `📋 Plan : ${plan.duration.toUpperCase()}\n` +
-    `👤 Trainer : ${trainer?.fullName || "Your Trainer"}\n` +
-    `📅 Start : ${startStr}\n` +
-    `📅 Valid Till : ${endStr}\n` +
-    `💰 Amount Paid : ₹${final}\n` +
-    (coupon ? `🏷️ Coupon Used : ${coupon} (₹${discount} off)\n` : "") +
-    `\nKeep pushing your limits! 💪🏆\n\n` +
-    `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+  // const msg =
+  //   `🔄 PT Renewal Confirmed, ${user.username}!\n\n` +
+  //   `Your personal training subscription has been renewed.\n\n` +
+  //   `📋 Plan : ${plan.duration.toUpperCase()}\n` +
+  //   `👤 Trainer : ${trainer?.fullName || "Your Trainer"}\n` +
+  //   `📅 Start : ${startStr}\n` +
+  //   `📅 Valid Till : ${endStr}\n` +
+  //   `💰 Amount Paid : ₹${final}\n` +
+  //   (coupon ? `🏷️ Coupon Used : ${coupon} (₹${discount} off)\n` : "") +
+  //   `\nKeep pushing your limits! 💪🏆\n\n` +
+  //   `– THE ALPHA (A) FITNESS & EDUCATION 💚`;
+
+  const msg = 
+      `🔄 পিটি নবায়ন নিশ্চিত হয়েছে, ${user.username}!\n\n` +
+      `আপনার পার্সোনাল ট্রেনিং সাবস্ক্রিপশন নবায়ন করা হয়েছে।\n\n` +
+      `📋 প্ল্যান : ${plan.duration.toUpperCase()}\n` +
+      `👤 ট্রেনার : ${trainer?.fullName || "আপনার ট্রেনার"}\n` +
+      `📅 শুরু : ${startStr}\n` +
+      `📅 মেয়াদ শেষ : ${endStr}\n` +
+      `💰 প্রদত্ত পরিমাণ : ₹${final}\n` +
+      (coupon ? `🏷️ ব্যবহৃত কুপন : ${coupon} (₹${discount} ছাড়)\n` : "") +
+      `\nআপনার সীমা ছাড়িয়ে এগিয়ে যান! 💪🏆\n\n` +
+      `– দ্য আলফা (A) ফিটনেস অ্যান্ড এডুকেশন 💚`;
 
   await sendWhatsAppMessage(user.phoneNumber, msg);
   console.log(`PT renewal WhatsApp sent to ${user.phoneNumber}`);
