@@ -48,16 +48,6 @@ const trainerSchema = new mongoose.Schema({
       select: false,
       default: undefined,
     },
-    bonus:{
-      totalBonus: {
-        type:Number,
-        default:0
-      },
-      monthBonus: {
-        type:Number,
-        default:0
-      }
-    },
     refreshToken:{
         type:String
     },

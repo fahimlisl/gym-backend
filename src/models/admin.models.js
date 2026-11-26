@@ -100,6 +100,28 @@ const adminSchema = new mongoose.Schema(
           default:false
         }
       },
+      
+      bonus_of_trianer_delete:{
+        allow:{
+          type: Boolean,
+          default:false
+        }
+      },
+
+      // for now leave these fields
+      bonus_of_trianer_crate:{
+        allow:{
+          type: Boolean,
+          default:true
+        }
+      },
+      bonus_of_trianer_edit:{
+        allow:{
+          type: Boolean,
+          default:true
+        }
+      },
+
       cafe_admins:{
         allow:{
           type: Boolean,

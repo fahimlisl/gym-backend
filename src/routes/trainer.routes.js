@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { fetchAssignedStudents, fetchParticularTrainer, loginTrainier, logOutTrainer } from "../controllers/trainer.controllers.js";
+import { fetchAllBonus, fetchAssignedStudents, fetchParticularTrainer, loginTrainier, logOutTrainer } from "../controllers/trainer.controllers.js";
 import { verifyJWT } from "../middlewares/auth.middlewares.js";
 
 import { isTrainer } from "../middlewares/isTrainer.middlewares.js";
@@ -62,5 +62,11 @@ router.post(
   faceUpload.array("face",3),
   markTrainerAttendance
 );
+
+
+// for bonus 
+router.route("/bonus/fetch").get(verifyJWT,isTrainer,fetchAllBonus);
+
+
 
 export default router

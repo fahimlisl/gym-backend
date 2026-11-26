@@ -27,8 +27,12 @@ import { upload } from "../middlewares/multer.middlewares.js";
 import { isAdmin } from "../middlewares/isAdmin.middlewares.js";
 import { isSuperAdmin } from "../middlewares/isSuperAdmin.middlewares.js";
 import {
+  createBonus,
+  deleteBonus,
   destroyTrainer,
+  editBonus,
   editTrainer,
+  fetchAllBonus,
   fetchAllTrainer,
   fetchParticularTrainer,
   fetchSponsorOfTrainers,
@@ -396,24 +400,29 @@ router.get(
 // get complaint statistics
 router.get(
   "/member-complaints/stats",
-  verifyJWT,
+  verifyJWT,isAdmin,
   getAdminMemberComplaintStats
 );
 
 // get all complaints with filters and pagination
 router.get(
   "/member-complaints",
-  verifyJWT,
+  verifyJWT,isAdmin,
   getAdminMemberComplaints
 );
 
 // update complaint status
 router.patch(
   "/member-complaints/:id/status",
-  verifyJWT,
+  verifyJWT,isAdmin,
   updateAdminMemberComplaintStatus
 );
 
+// for trainer bonus
+router.route("/trainer/bonus/create/:trainerId").post(verifyJWT,isAdmin,createBonus);
+router.route("/trainer/bonus/edit/:bonusId").patch(verifyJWT,isAdmin,editBonus);
+router.route("/trainer/bonus/delete/:bonusId").delete(verifyJWT,isAdmin,deleteBonus);
+router.route("/trainer/bonus/fetch/:trainerId").get(verifyJWT,isAdmin,fetchAllBonus);
 
 
 export default router;

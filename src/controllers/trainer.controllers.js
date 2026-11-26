@@ -3,7 +3,6 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import generateAccessAndRefreshToken from "../utils/generateANR.js";
-import { options } from "../utils/options.js";
 import {
   deleteFromCloudinary,
   uploadOnCloudinary,
@@ -12,6 +11,8 @@ import { User } from "../models/user.models.js";
 import axios from "axios";
 import {SupplementBill} from "../models/supplementbill.models.js"
 import { accessCookieOptions, refreshCookieOptions } from "../utils/authCookies.js";
+import { TrainerBonus } from "../models/trainer.bonus.models.js";
+import { Admin } from "../models/admin.models.js";
 
 const registerTrainer = asyncHandler(async (req, res) => {
   const { fullName, email, phoneNumber, experience, salary } =
@@ -330,6 +331,127 @@ const fetchSponsorOfTrainers = asyncHandler(async (req, res) => {
   );
 });
 
+// trainer bonus controller starts here
+const createBonus = asyncHandler(async(req,res) => {
+  const { bonusAmount,referrence } = req.body;
+  const trainerId = req.params.trainerId;
+  const adminId = req.user;
+
+  if(!bonusAmount || !referrence){
+    throw new ApiError(400,"bonus amount and referrence must required");
+  }
+  if(!trainerId) throw new ApiError(400,"trianer id must required");
+  if(!adminId) throw new ApiError(400,"admin id must required");
+  
+  const bonus = await TrainerBonus.create({
+    bonusAmount,
+    referrence,
+    trainer:trainerId,
+    createdBy:adminId
+  })
+
+  if(!bonus) throw new ApiError(500,"internal server error creating bonus, kindly try again later.");
+
+  return res
+  .status(200)
+  .json(
+    new ApiResponse(
+      200,
+      bonus,
+      "successfully created bonus amount"
+    )
+  )
+});
+
+const editBonus = asyncHandler(async(req,res) => {
+  const { bonusAmount,referrence } = req.body;
+  const bonusId = req.params.bonusId;
+  const adminId = req.user;
+
+  if(!bonusAmount && !referrence){
+    throw new ApiError(400,"bonus amount or referrence must required");
+  }
+  if(!bonusId) throw new ApiError(400,"bonus id required");
+  if(!adminId) throw new ApiError(400,"admin id must required");
+
+  const bonus = await TrainerBonus.findByIdAndUpdate(bonusId,
+    {
+      $set:{
+        editedBy:adminId,
+        bonusAmount,
+        referrence
+      }
+    }
+  )
+
+  if(!bonus) throw new ApiError(400,"bonus wasn't able to edit, kindly try again later.");
+
+  return res
+  .status(200)
+  .json(
+    new ApiResponse(
+      200,
+      bonus,
+      "succesfully edited bonus"
+    )
+  )
+})
+
+const deleteBonus = asyncHandler(async(req,res) => {
+  const bonusId = req.params.bonusId;
+  const adminId = req.user;
+
+  const admin = await Admin.findById(adminId);
+  if(!admin.isSuperAdmin){
+    if(!admin.bonus_of_trianer_delete.allow){
+      throw new ApiError(401,"unauthoized access");
+    }else{
+      const bonus = await TrainerBonus.findByIdAndDelete(bonusId)
+
+      if(!bonus) throw new ApiError(500,"internal server error, kindly try again later!");
+      return res
+      .status(200)
+      .json(
+        new ApiResponse(
+          200,
+          true,
+          "deletation of bonus is succesfull"
+        )
+      )
+    }
+  }
+
+  const bonus = await TrainerBonus.findByIdAndDelete(bonusId);
+  if(!bonus) throw new ApiError(500,"interal server error, kindly try again later");
+  return res
+  .status(200)
+  .json(
+    new ApiResponse(
+      200,
+      true,
+      "deletation of bonus is successfull"
+    )
+  )
+});
+
+const fetchAllBonus = asyncHandler(async(req,res) => {
+  const trainerId = req.params.trainerId || req.user;
+  if(!trainerId) throw new ApiError(400,"trinaer id must required");
+
+  const bonus = await TrainerBonus.find({
+    trainer:trainerId
+  }).sort({ createdAt: -1 }).populate("createdBy editedBy", "username email");
+  return res
+  .status(200)
+  .json(
+    new ApiResponse(
+      200,
+      bonus,
+      "successfully fetched all bonus"
+    )
+  )
+})
+
 export {
   editTrainer,
   destroyTrainer,
@@ -339,5 +461,9 @@ export {
   fetchSponsorOfTrainers,
   logOutTrainer,
   loginTrainier,
-  registerTrainer
+  registerTrainer,
+  createBonus,
+  editBonus,
+  deleteBonus,
+  fetchAllBonus
 };
