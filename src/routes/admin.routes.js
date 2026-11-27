@@ -39,6 +39,7 @@ import {
   registerTrainer,
 } from "../controllers/trainer.controllers.js";
 import {
+  archiveMember,
   assignPT,
   chagneDate,
   changePtBillDate,
@@ -423,6 +424,9 @@ router.route("/trainer/bonus/create/:trainerId").post(verifyJWT,isAdmin,createBo
 router.route("/trainer/bonus/edit/:bonusId").patch(verifyJWT,isAdmin,editBonus);
 router.route("/trainer/bonus/delete/:bonusId").delete(verifyJWT,isAdmin,deleteBonus);
 router.route("/trainer/bonus/fetch/:trainerId").get(verifyJWT,isAdmin,fetchAllBonus);
+
+// user archive 
+router.route("/user/archive/toggle/:userId").patch(verifyJWT,isAdmin,archiveMember);
 
 
 export default router;

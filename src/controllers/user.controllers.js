@@ -153,7 +153,8 @@ const registerUser = asyncHandler(async (req, res) => {
       url:avatarOnCloud.url,
       public_id:avatarOnCloud.public_id
     },
-    gender
+    gender,
+    isArchived:false
   });
 
   const startDate = new Date();
@@ -651,7 +652,7 @@ const renewalSubscription = asyncHandler(async (req, res) => {
 
   await User.findByIdAndUpdate(
     userId,
-    { $set: { isActive: true,reminderSentAt:null } },
+    { $set: { isActive: true,reminderSentAt:null, isArchived:false } },
     { new: true }
   );
 
@@ -1796,6 +1797,44 @@ const removePt = asyncHandler(async(req,res) => {
     )
 })
 
+const archiveMember = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const admin = req.user;
+
+  const canEdit =
+    admin?.isSuperAdmin || (admin?.members?.allow && !admin?.members?.isReadOnly);
+  if (!canEdit) {
+    throw new ApiError(403, "You don't have permission to archive members");
+  }
+
+  if (!mongoose.isValidObjectId(userId)) {
+    throw new ApiError(400, "Invalid user id");
+  }
+
+  let user = await User.findOneAndUpdate(
+    { _id: userId, isArchived: true },
+    { $set: { isArchived: false } },
+    { new: true }
+  ).select("_id username isArchived");
+  if (!user) {
+    user = await User.findOneAndUpdate(
+      { _id: userId, isArchived: { $ne: true } },
+      { $set: { isArchived: true } },
+      { new: true }
+    ).select("_id username isArchived");
+  }
+
+  if (!user) throw new ApiError(404, "User not found");
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      { _id: user._id, isArchived: user.isArchived },
+      user.isArchived ? "Member archived" : "Member restored"
+    )
+  );
+});
+
 
 export {
   registerUser,
@@ -1816,5 +1855,6 @@ export {
   chagneDate,
   removePt,
   changePtBillDate,
-  fetchAllPTPlansForAParticularUser
+  fetchAllPTPlansForAParticularUser,
+  archiveMember
 };
