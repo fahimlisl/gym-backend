@@ -128,7 +128,7 @@ import {
   removeBenefits,
 } from "../controllers/plans.controllers.js";
 import { approve, fetchAllRequests, fetchParticularRequest } from "../controllers/user.ptbill.temp.controllers.js";
-import { addOffer, deleteOffer, editOffer, fetchOffer, toggleOfferActive } from "../controllers/offer.controllers.js";
+import { addOffer, broadCastOffer, cancelBroadcast, deleteOffer, editOffer, fetchOffer, getAudiencePreview, getBroadcastDetails, getBroadcastHistory, getBroadcastWhatsAppStatus, resumeBroadcast, toggleOfferActive } from "../controllers/offer.controllers.js";
 import {
   assignWorkoutToUser,
   deleteAssignedWorkout,
@@ -427,6 +427,15 @@ router.route("/trainer/bonus/fetch/:trainerId").get(verifyJWT,isAdmin,fetchAllBo
 
 // user archive 
 router.route("/user/archive/toggle/:userId").patch(verifyJWT,isAdmin,archiveMember);
+
+// broadcast
+router.route("/broadcast/send").post(verifyJWT,isAdmin,broadCastOffer);
+router.route("/broadcast/audience-preview").get(verifyJWT,isAdmin,getAudiencePreview);
+router.route("/broadcast/whatsapp-status").get(verifyJWT,isAdmin,getBroadcastWhatsAppStatus);
+router.route("/broadcast/history").get(verifyJWT,isAdmin,getBroadcastHistory);
+router.route("/broadcast/:broadcastId").get(verifyJWT,isAdmin,getBroadcastDetails);
+router.route("/broadcast/:broadcastId/cancel").patch(verifyJWT,isAdmin,cancelBroadcast);
+router.route("/broadcast/:broadcastId/resume").patch(verifyJWT,isAdmin,resumeBroadcast);
 
 
 export default router;

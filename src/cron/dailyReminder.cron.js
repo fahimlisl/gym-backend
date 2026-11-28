@@ -6,32 +6,40 @@ import { sendWhatsAppMessage } from "../service/sendWp.js";
 
 const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 
-let isRunning = false; 
+let isRunning = false;
 
 const buildMessage = (user, membershipPlan, ptPlan, membershipExpiryDate, ptExpiryDate) => {
-  const name = user.username || "Member";
+  const name = user.username || "সদস্য";
   const lines = [];
 
-  lines.push(`🔔 Good morning, ${name}!`);
+  lines.push(`🔔 শুভ সকাল, ${name}!`);
 
   if (membershipPlan && ptPlan) {
-    lines.push(`Both your gym membership (${membershipPlan}) and personal training (${ptPlan}) have expired.`);
-    if (membershipExpiryDate) lines.push(`📅 Membership expired: ${membershipExpiryDate}`);
-    if (ptExpiryDate) lines.push(`📅 PT expired: ${ptExpiryDate}`);
+    lines.push(`আপনার জিম মেম্বারশিপ (${membershipPlan}) এবং পার্সোনাল ট্রেনিং (${ptPlan}) — দুটোই শেষ হয়ে গেছে।`);
+    if (membershipExpiryDate) lines.push(`📅 মেম্বারশিপের শেষ তারিখ: ${membershipExpiryDate}`);
+    if (ptExpiryDate) lines.push(`📅 PT-এর শেষ তারিখ: ${ptExpiryDate}`);
   } else if (membershipPlan) {
-    lines.push(`Your gym membership (${membershipPlan}) has expired.`);
-    if (membershipExpiryDate) lines.push(`📅 Expired on: ${membershipExpiryDate}`);
+    lines.push(`আপনার জিম মেম্বারশিপ (${membershipPlan}) শেষ হয়ে গেছে।`);
+    if (membershipExpiryDate) lines.push(`📅 শেষ হয়েছে: ${membershipExpiryDate}`);
   } else if (ptPlan) {
-    lines.push(`Your personal training subscription (${ptPlan}) has expired.`);
-    if (ptExpiryDate) lines.push(`📅 Expired on: ${ptExpiryDate}`);
+    lines.push(`আপনার পার্সোনাল ট্রেনিং সাবস্ক্রিপশন (${ptPlan}) শেষ হয়ে গেছে।`);
+    if (ptExpiryDate) lines.push(`📅 শেষ হয়েছে: ${ptExpiryDate}`);
   }
 
-  lines.push(`\nDon't miss out — renew today to get back on track! 💪`);
-  lines.push(`Contact us or visit the front desk.`);
+  lines.push(`\nপিছিয়ে পড়বেন না — আজই রিনিউ করুন এবং আবার ট্র্যাকে ফিরে আসুন! 💪`);
+  lines.push(`আমাদের সাথে যোগাযোগ করুন অথবা ফ্রন্ট ডেস্কে চলে আসুন।`);
   lines.push(`\n– THE ALPHA (A) FITNESS & EDUCATION 💚`);
 
   return lines.join("\n");
 };
+
+const latestExpired = (arr) =>
+  [...(arr || [])]
+    .filter((s) => s.status === "expired")
+    .sort((a, b) => new Date(b.endDate) - new Date(a.endDate))[0] || null;
+
+const hasFuturePlan = (arr) =>
+  (arr || []).some((s) => s.status === "active" || s.status === "upcoming");
 
 const sendDailyReminders = async () => {
   if (isRunning) {
@@ -41,32 +49,38 @@ const sendDailyReminders = async () => {
   isRunning = true;
 
   console.log("[REMINDER] Starting daily expired‑member reminders...");
-  const todayStart = new Date();
-  todayStart.setHours(0, 0, 0, 0);
+
+  const results = { total: 0, sent: 0, skipped: 0, failed: 0 };
 
   try {
-    const expiredUsers = await User.find({ isActive: false })
-      .select("_id username phoneNumber reminderSentAt")
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+    const expiredUsers = await User.find({ isActive: false, isArchived: { $ne: true } })
+      .select("_id username phoneNumber reminderSentAt isArchived")
       .lean();
 
-    const results = { total: expiredUsers.length, sent: 0, skipped: 0, failed: 0 };
+    results.total = expiredUsers.length;
 
     for (const user of expiredUsers) {
-      if (user.reminderSentAt && new Date(user.reminderSentAt) >= todayStart) {
-        console.log(`[REMINDER] Already reminded ${user.username} today – skipping.`);
+      if (!user.phoneNumber) {
+        console.log(`[REMINDER] Skipping ${user.username || user._id}: no phoneNumber`);
+        results.skipped++;
+        continue;
+      }
+      if (user.reminderSentAt && new Date(user.reminderSentAt) >= oneDayAgo) {
+        console.log(`[REMINDER] Already reminded ${user.username} within 24h – skipping.`);
         results.skipped++;
         continue;
       }
 
       const sub = await Subscription.findOne({ user: user._id }).lean();
-      const membershipExpiredEntry = sub?.subscription?.filter(s => s.status === "expired")?.[0] || null;
-      const membershipActiveEntry = sub?.subscription?.some(s => s.status === "active");
-      const hasMembershipExpired = membershipExpiredEntry && !membershipActiveEntry;
+      const pt  = await Ptbill.findOne({ user: user._id }).lean();
 
-      const pt = await Ptbill.findOne({ user: user._id }).lean();
-      const ptExpiredEntry = pt?.subscription?.filter(s => s.status === "expired")?.[0] || null;
-      const ptActiveEntry = pt?.subscription?.some(s => s.status === "active");
-      const hasPTExpired = ptExpiredEntry && !ptActiveEntry;
+      const membershipExpiredEntry = latestExpired(sub?.subscription);
+      const ptExpiredEntry         = latestExpired(pt?.subscription);
+
+      const hasMembershipExpired = !!membershipExpiredEntry && !hasFuturePlan(sub?.subscription);
+      const hasPTExpired         = !!ptExpiredEntry         && !hasFuturePlan(pt?.subscription);
 
       if (!hasMembershipExpired && !hasPTExpired) {
         results.skipped++;
@@ -74,13 +88,11 @@ const sendDailyReminders = async () => {
       }
 
       const membershipPlan = membershipExpiredEntry?.plan || null;
-      const ptPlan = ptExpiredEntry?.plan || null;
-      const membershipExpiryDate = membershipExpiredEntry?.endDate
-        ? new Date(membershipExpiredEntry.endDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
-        : null;
-      const ptExpiryDate = ptExpiredEntry?.endDate
-        ? new Date(ptExpiredEntry.endDate).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
-        : null;
+      const ptPlan         = ptExpiredEntry?.plan || null;
+      const fmt = (d) =>
+        d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : null;
+      const membershipExpiryDate = fmt(membershipExpiredEntry?.endDate);
+      const ptExpiryDate         = fmt(ptExpiredEntry?.endDate);
 
       const msg = buildMessage(user, membershipPlan, ptPlan, membershipExpiryDate, ptExpiryDate);
 
@@ -97,13 +109,20 @@ const sendDailyReminders = async () => {
       await delay(15_000);
     }
 
-    console.log(`[REMINDER] Done. Sent: ${results.sent}, Skipped: ${results.skipped}, Failed: ${results.failed}`);
+    console.log(`[REMINDER] Done. Total: ${results.total}, Sent: ${results.sent}, Skipped: ${results.skipped}, Failed: ${results.failed}`);
     return results;
   } catch (error) {
     console.error("[REMINDER] Cron error:", error);
   } finally {
     isRunning = false;
   }
+};
+
+export const testDailyReminders = async () => {
+  console.log("\n🧪 [TEST-REMINDER] Running manual daily reminder test...");
+  const result = await sendDailyReminders();
+  console.log("\n🧪 [TEST-REMINDER] Completed:", result);
+  return result;
 };
 
 let cronJob = null;
@@ -114,7 +133,7 @@ export const dailyReminderJob = () => {
     return;
   }
 
-  cronJob = cron.schedule("0 10 * * *", async () => {
+  cronJob = cron.schedule("30 4 * * *", async () => {
     console.log(`\n[REMINDER] ⏰ Daily reminder job started at ${new Date().toISOString()}`);
     await sendDailyReminders();
     console.log("[REMINDER] ✅ Daily reminder job completed\n");
@@ -123,7 +142,7 @@ export const dailyReminderJob = () => {
     timezone: "Asia/Kolkata",
   });
 
-  console.log("✅ Daily reminder cron scheduled (Daily at 9:00 AM IST)");
+  console.log("✅ Daily reminder cron scheduled (Daily at 4:30 AM IST)");
 };
 
 dailyReminderJob();
