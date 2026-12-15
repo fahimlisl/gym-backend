@@ -69,6 +69,19 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default:false
     },
+
+    isCreatedForAdvicefit:{
+      type:Boolean,
+      default:false
+    },
+    isSynced:{
+      type:Boolean,
+      default:false
+    },
+    isBlockedFromAdvicefit:{
+      type:Boolean,
+      default:false     
+    },
     reminderSentAt: { type: Date, default: null },
   },
   { timestamps: true }

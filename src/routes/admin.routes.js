@@ -39,8 +39,10 @@ import {
   registerTrainer,
 } from "../controllers/trainer.controllers.js";
 import {
+  addMemberToAdviceFit,
   archiveMember,
   assignPT,
+  blockMemberAdviceFit,
   chagneDate,
   changePtBillDate,
   changeTrainer,
@@ -54,6 +56,8 @@ import {
   removePt,
   renewalPtSub,
   renewalSubscription,
+  syncMemberWithAdviceFit,
+  unblockMemberAdviceFit,
 } from "../controllers/user.controllers.js";
 import {
   calculateTotalInLet,
@@ -436,6 +440,14 @@ router.route("/broadcast/history").get(verifyJWT,isAdmin,getBroadcastHistory);
 router.route("/broadcast/:broadcastId").get(verifyJWT,isAdmin,getBroadcastDetails);
 router.route("/broadcast/:broadcastId/cancel").patch(verifyJWT,isAdmin,cancelBroadcast);
 router.route("/broadcast/:broadcastId/resume").patch(verifyJWT,isAdmin,resumeBroadcast);
+
+
+// advicefit 
+// AdviceFit
+router.route("/advicefit/member/create/:userId").post(verifyJWT, isAdmin, addMemberToAdviceFit);
+router.route("/advicefit/sync/:userId").post(verifyJWT, isAdmin, syncMemberWithAdviceFit);
+router.route("/advicefit/member/block/:userId").post(verifyJWT, isAdmin, blockMemberAdviceFit);
+router.route("/advicefit/member/unblock/:userId").post(verifyJWT, isAdmin,unblockMemberAdviceFit);
 
 
 export default router;

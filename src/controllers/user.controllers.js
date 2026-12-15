@@ -1836,6 +1836,222 @@ const archiveMember = asyncHandler(async (req, res) => {
 });
 
 
+// need to review the pacakge id thing 
+const addMemberToAdviceFit = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId).populate("subscription");
+  if (!user) throw new ApiError(404, "User not found");
+
+  // filter user latest active subscription
+  const latestActive = user.subscription?.subscription?.find((sub) => sub.status === "active")
+
+  const packageIds = await axios.get(`${process.env.ADVICEFIT_API_URL}/api/v1/packages`, 
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.ADVICEFIT_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+    }
+  );
+
+  const findPackage = packageIds.data?.data?.find((pkg) => pkg.id === (user.subscription?.packageId));
+
+  const formatDate = (date) =>
+    new Date(date).toLocaleDateString("en-CA", {
+      timeZone: "Asia/Kolkata",
+    });
+
+  try {
+    const response = await axios.post(
+      `${process.env.ADVICEFIT_API_URL}/api/v1/members`,
+      {
+        name: user.username,
+        email: user.email,
+        phone: user.phoneNumber,
+        externalId: user._id.toString(),
+        package: {
+          packageId: findPackage?.id || "default-package-id",
+          startDate: formatDate(latestActive.startDate) || new Date(),
+          endDate: formatDate(latestActive.endDate) || new Date(),
+          originalPrice: latestActive?.baseAmount || 0,
+          negotiatedPrice: latestActive?.finalAmount || 0,
+        },
+        payment: {
+          amount: latestActive?.finalAmount || 0,
+          method: latestActive?.paymentMethod || "cash",
+        },
+      },
+      {
+        timeout: 10000,
+        headers: {
+          Authorization: `Bearer ${process.env.ADVICEFIT_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+    if (!response.data?.success) {
+      throw new ApiError(502, "AdviceFit member creation failed");
+    }
+
+    await User.findByIdAndUpdate(userId, 
+      {
+      $set: {
+        isCreatedForAdvicefit: true
+      },
+    });
+  } catch (error) {
+    console.error("Error adding member to AdviceFit:", error.response?.data || error.message);
+    throw new ApiError(500, "Failed to add member to AdviceFit");
+  }
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {},
+      "Member successfully added to AdviceFit"
+    )
+  );
+});
+
+
+const syncMemberWithAdviceFit = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId).populate("subscription");
+  if (!user) throw new ApiError(404, "User not found");
+
+  try {
+      const response = await axios.post(
+        `${process.env.ADVICEFIT_API_URL}/api/v1/members/${user._id}/sync`,
+        {
+          force: false,
+        },
+        {
+          timeout: 10000,
+          headers: {
+            Authorization: `Bearer ${process.env.ADVICEFIT_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+
+      if (!response.data?.success) {
+        throw new ApiError(502, "AdviceFit member sync failed");
+      }
+
+      await User.findByIdAndUpdate(userId,
+        {
+          $set: {
+            isSynced: true
+          },
+        },
+        {
+          new: true
+        }
+      )
+    } catch (error) {
+      console.error("Error syncing member with AdviceFit:", error.response?.data || error.message);
+      throw new ApiError(500, "Failed to sync member with AdviceFit");
+    }
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      {},
+      "Member successfully synced with AdviceFit"
+    )
+  );  
+});
+
+
+const blockMemberAdviceFit = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, "User not found");
+  if (!user.isCreatedForAdvicefit) {
+    throw new ApiError(400, "Member is not registered with AdviceFit");
+  }
+
+  let response;
+
+  try {
+    response = await axios.post(
+      `${process.env.ADVICEFIT_API_URL}/api/v1/members/${user._id}/block`,
+      {
+        force: false,
+      },
+      {
+        timeout: 10000,
+        headers: {
+          Authorization: `Bearer ${process.env.ADVICEFIT_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+  } catch (error) {
+    console.error(
+      "AdviceFit block error:",
+      error.response?.status || error.code
+    );
+    throw new ApiError(502, "Failed to block member");
+  }
+  if (!response.data?.success) {
+    throw new ApiError(502, "AdviceFit block request failed");
+  }
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        response.data.data,
+        "Member block request submitted successfully"
+      )
+    );
+});
+
+
+const unblockMemberAdviceFit = asyncHandler(async (req, res) => {
+  const { userId } = req.params;
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(404, "User not found");
+  if (!user.isCreatedForAdvicefit) {
+    throw new ApiError(400, "Member is not registered with AdviceFit");
+  }
+
+  let response;
+  try {
+    response = await axios.post(
+      `${process.env.ADVICEFIT_API_URL}/api/v1/members/${user._id}/unblock`,
+      {},
+      {
+        timeout: 10000,
+        headers: {
+          Authorization: `Bearer ${process.env.ADVICEFIT_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+  } catch (error) {
+    console.error(
+      "AdviceFit unblock error:",
+      error.response?.status || error.code
+    );
+    throw new ApiError(502, "Failed to unblock member");
+  }
+
+  if (!response.data?.success) {
+    throw new ApiError(502, "AdviceFit unblock request failed");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        response.data.data,
+        "Member unblock request submitted successfully"
+      )
+    );
+});
+
 export {
   registerUser,
   logOutUser,
@@ -1856,5 +2072,9 @@ export {
   removePt,
   changePtBillDate,
   fetchAllPTPlansForAParticularUser,
-  archiveMember
+  archiveMember,
+  addMemberToAdviceFit,
+  syncMemberWithAdviceFit,
+  blockMemberAdviceFit,
+  unblockMemberAdviceFit
 };
