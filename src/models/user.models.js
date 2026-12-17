@@ -65,6 +65,11 @@ const userSchema = new mongoose.Schema(
       type: Number,
       unique: true,
     },
+    branch: {
+      type: Schema.Types.ObjectId,
+      ref: "Branch",
+      default: null,
+    },
     isArchived: {
       type: Boolean,
       default:false

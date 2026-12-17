@@ -14,6 +14,7 @@ import "./cron/upcoming.cron.js"
 dotenv.config({
     path:"./.env"
 })
+
 await connectRedis();
 
 connectDB()

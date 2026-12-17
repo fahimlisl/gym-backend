@@ -18,6 +18,7 @@ import trainerRouter from "./routes/trainer.routes.js";
 import cafeAdminRouter from "./routes/cafeAdmin.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import whatsAppRoutes from "./routes/whatsapp.routes.js";
+import mobileRouter from "./routes/mobile.routes.js";
 
 const app = express();
 
@@ -116,5 +117,6 @@ app.use("/api/v1/trainer", trainerRouter);
 app.use("/api/v1/cafe/admin", cafeAdminRouter);
 app.use("/api/v1/payment", paymentRoutes);
 app.use("/api/v1/whatsapp", whatsAppRoutes);
+app.use("/api/v1/mobile", mobileRouter);
 
 export default app;
