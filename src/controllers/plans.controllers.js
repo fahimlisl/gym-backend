@@ -175,6 +175,14 @@ const fetchAllPlans = asyncHandler(async(req,res) => {
     )
 });
 
+const fetchIntelligencePlans = asyncHandler(async (_req, res) => {
+    const plans = await Plan.find({
+        category: "DIGITAL_FITNESS",
+        duration: { $in: ["monthly", "yearly"] }
+    }).lean();
+    return res.status(200).json(new ApiResponse(200, plans, "Alpha Intelligence plans fetched"));
+});
+
 const fetchParticularPlan = asyncHandler(async(req,res) => {
     const planId = req.params.planId;
     const plan = await Plan.findById(planId);
@@ -218,4 +226,4 @@ const fetchPtPlans = asyncHandler(async(req,res) => {
         )
     )
 })
-export { addPlan ,editPlan, destroyPlan , fetchAllPlans, addBenefits ,removeBenefits,fetchParticularPlan,fetchPtPlans,fetchSubPlans}
+export { addPlan ,editPlan, destroyPlan , fetchAllPlans, fetchIntelligencePlans, addBenefits ,removeBenefits,fetchParticularPlan,fetchPtPlans,fetchSubPlans}

@@ -2,7 +2,6 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import jwt from "jsonwebtoken";
 import { User } from "../../models/user.models.js";
-// import { MobileSession } from "../../models/mobile/member/mobileSession.models.js";
 import { MobileSession } from "../../models/mobile/member/mobileSession.models.js";
 import { MobileOnboardingGrant } from "../../models/mobile/member/mobileOnboardingGrant.models.js";
 import { ApiError } from "../../utils/ApiError.js";
@@ -76,10 +75,36 @@ export async function createMobileSession(userId, device = {}, transaction = nul
   // Atomic replacement: a second login invalidates the prior sid immediately.
   // Retry an initial simultaneous upsert outside a transaction.
   try {
-    await MobileSession.updateOne({ _id: userId }, update, { upsert: true, runValidators: true, session: transaction });
+    await MobileSession.updateOne({ _id: userId }, update, {
+      upsert: true,
+      runValidators: true,
+      session: transaction,
+    });
   } catch (error) {
-    if (error.code !== 11000 || transaction) throw error;
-    const result = await MobileSession.updateOne({ _id: userId }, update, { runValidators: true });
+    // catch (error) {
+    //   if (error.code !== 11000 || transaction) throw error;
+    //   const result = await MobileSession.updateOne({ _id: userId }, update, { runValidators: true });
+    //   if (!result.matchedCount) throw invalidSession();
+    // }
+    console.error("[MobileSession error]", {
+      code: error.code,
+      keyPattern: error.keyPattern,
+      name: error.name,
+    });
+
+    if (error.code !== 11000 || transaction) {
+      throw error;
+    }
+
+    const result = await MobileSession.updateOne({ _id: userId }, update, {
+      runValidators: true,
+    });
+
+    console.log("[Session retry]", {
+      matchedCount: result.matchedCount,
+      modifiedCount: result.modifiedCount,
+    });
+
     if (!result.matchedCount) throw invalidSession();
   }
   return tokenResponse(userId, sid, refreshToken, expiresAt);

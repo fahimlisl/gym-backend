@@ -1,4 +1,3 @@
-// Pure functions: no database or network dependencies.
 export const GOALS = ["fat_loss", "muscle_gain", "weight_gain", "weight_maintenance", "strength_gain", "general_fitness", "endurance"];
 export const ACTIVITY_LEVELS = ["sedentary", "lightly_active", "moderately_active", "very_active", "extremely_active"];
 export const FITNESS_LEVELS = ["beginner", "intermediate", "advanced"];

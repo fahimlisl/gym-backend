@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { checkoutSupplements, checkUserSupp, fetchAllSupp, fetchParticularSupp, validateSupplementCoupon } from "../controllers/supplement.controllers.js";
 import { fetchAllTrainer, fetchParticularTrainer } from "../controllers/trainer.controllers.js";
-import { fetchAllPlans } from "../controllers/plans.controllers.js";
+import { fetchAllPlans, fetchIntelligencePlans } from "../controllers/plans.controllers.js";
 import { fetchParticularCoupon } from "../controllers/coupon.controllers.js";
 import { fetchOffer } from "../controllers/offer.controllers.js";
 import { markAttendanceByQR } from "../controllers/attendence.controllers.js";
@@ -23,6 +23,7 @@ router.route("/fetchParticularTrainer/:id").get(fetchParticularTrainer)
 
 //pricing
 router.route("/plan/fetch/all").get(fetchAllPlans)
+router.get("/plan/fetch/intelligence", fetchIntelligencePlans);
 
 //
 router.route("/coupon").post(fetchParticularCoupon)

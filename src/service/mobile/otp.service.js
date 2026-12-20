@@ -129,6 +129,7 @@ Do not share this code with anyone.
 Team ALPHAGYM`;
 
   try {
+    // console.log("message is : line 132: ",message)
     await sendWhatsAppMessage(phone, message);
   } catch {
     // Delete only the OTP belonging to this request

@@ -11,7 +11,14 @@ const benefitsSchmea = new mongoose.Schema({
 const planSchema = new mongoose.Schema({
     category:{
         type:String,
-        enum:["SUBSCRIPTION","PT"]
+        // enum:["SUBSCRIPTION","PT"]
+        enum: [
+            "SUBSCRIPTION",
+            "PT",
+            "ONLINE_PT",
+            "HOME_WORKOUT",
+            "DIGITAL_FITNESS"
+        ],
     }, 
     title:{
         type:String
