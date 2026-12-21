@@ -20,6 +20,7 @@ const planSchema = new mongoose.Schema({
             "DIGITAL_FITNESS"
         ],
     }, 
+    sessionAllowance: { type: Number, min: 1, validate: Number.isSafeInteger },
     title:{
         type:String
     },

@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon src/index.js"
+    "dev": "nodemon src/index.js",
+    "online-pt:worker": "node src/service/onlinePT/worker.js"
   },
   "keywords": [
     "fahim",
@@ -16,6 +17,7 @@
   "license": "ISC",
   "dependencies": {
     "@hapi/boom": "^10.0.1",
+    "@stream-io/node-sdk": "^0.9.10",
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-cpu": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
@@ -23,6 +25,7 @@
     "@whiskeysockets/baileys": "7.2.3",
     "axios": "^1.13.4",
     "bcrypt": "^6.0.0",
+    "bullmq": "^6.9.0",
     "cloudinary": "^2.9.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

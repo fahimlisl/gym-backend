@@ -69,7 +69,12 @@ async function getPlan(category) {
     duration: "monthly",
   });
 
-  if (existing) return existing;
+  if (existing) {
+    if (category === "ONLINE_PT" && !existing.sessionAllowance) {
+      throw new Error("Configure the staging Online PT plan allowance before seeding new subscriptions");
+    }
+    return existing;
+  }
 
   return Plan.create({
     category,
@@ -78,6 +83,7 @@ async function getPlan(category) {
     basePrice: testPrices[category],
     finalPrice: testPrices[category],
     bio: "Staging membership plan",
+    ...(category === "ONLINE_PT" && { sessionAllowance: 8 }),
     benefits: [],
   });
 }
@@ -193,33 +199,19 @@ async function seedMember(member, index) {
         { $set: { subscription: subscription._id } }
       );
     } else {
-      await DigitalSubscription.updateOne(
-        {
-          user: user._id,
-          paymentReference: `TEST_DIGITAL_${index}`,
-        },
-        {
-          $set: {
-            plan: plan._id,
-            category: member.category,
-            duration: "monthly",
-            startDate,
-            endDate,
-            status: "active",
-
-            baseAmount: plan.basePrice ?? plan.finalPrice,
-            finalAmount: plan.finalPrice,
-
-            paymentStatus: "paid",
-            paymentMethod: "razorpay",
-            paymentProvider: "razorpay",
-          },
-        },
-        {
-          upsert: true,
-          runValidators: true,
-        }
-      );
+      const key = { user: user._id, paymentReference: `TEST_DIGITAL_${index}` };
+      const values = {
+        plan: plan._id, category: member.category, duration: "monthly",
+        startDate, endDate, status: "active",
+        baseAmount: plan.basePrice ?? plan.finalPrice, finalAmount: plan.finalPrice,
+        paymentStatus: "paid", paymentMethod: "razorpay",
+      };
+      const existing = await DigitalSubscription.findOne(key).select("_id").lean();
+      if (existing) {
+        await DigitalSubscription.updateOne({ _id: existing._id }, { $set: values }, { runValidators: true });
+      } else {
+        await DigitalSubscription.create({ ...key, ...values });
+      }
     }
   }
 

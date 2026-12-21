@@ -11,6 +11,15 @@ const DIGITAL_TYPES = {
   DIGITAL_FITNESS: "digital_fitness",
 };
 
+export function paidDigitalWindow(start, end = start) {
+  return {
+    status: { $in: ["active", "upcoming"] },
+    paymentStatus: "paid",
+    startDate: { $lte: start },
+    endDate: { $gte: end },
+  };
+}
+
 export async function getEntitlements(user, now = new Date()) {
   const [gymBills, ptBills, digitalBills, branch] = await Promise.all([
     Subscription.find({ user: user._id })
@@ -27,10 +36,7 @@ export async function getEntitlements(user, now = new Date()) {
 
     DigitalSubscription.find({
       user: user._id,
-      status: { $in: ["active", "upcoming"] },
-      paymentStatus: "paid",
-      startDate: { $lte: now },
-      endDate: { $gte: now },
+      ...paidDigitalWindow(now),
     })
       .select("plan category duration status startDate endDate paymentStatus")
       .lean(),

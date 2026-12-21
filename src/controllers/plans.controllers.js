@@ -1,10 +1,19 @@
+import mongoose from "mongoose";
 import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/AsyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Plan } from "../models/plans.models.js";
+import { validateAllowance, text } from "../service/onlinePT/policy.js";
+import { writeAudit } from "../service/onlinePT/audit.js";
+
+function requirePlanAllowanceAccess(admin) {
+    if (!admin?.isSuperAdmin && !(admin?.plans?.allow && !admin.plans.isReadOnly)) {
+        throw new ApiError(403, "Plan write permission required to configure an Online PT allowance");
+    }
+}
 
 const addPlan = asyncHandler(async(req,res) => {
-    const {basePrice,finalPrice,title,duration,bio,category
+    const {basePrice,finalPrice,title,duration,bio,category,sessionAllowance
         ,benefits // we will be needing to add benefits to add difreently cuz its a array
     } = req.body;
     if([finalPrice,title,duration,bio,category].some((t) => !t && t !== 0)){
@@ -23,14 +32,22 @@ const addPlan = asyncHandler(async(req,res) => {
     }
 
 
-    const plan = await Plan.create({
-        category,
-        basePrice:basePrice || 0,
-        title,
-        finalPrice,
-        duration,
-        bio
-    });
+    const fields = { category, basePrice: basePrice || 0, title, finalPrice, duration, bio };
+    let plan;
+    if (category === "ONLINE_PT") {
+        requirePlanAllowanceAccess(req.user);
+        fields.sessionAllowance = validateAllowance(sessionAllowance);
+        const reason = text(req.body.allowanceReason, 500, "allowance reason");
+        plan = await mongoose.connection.transaction(async (tx) => {
+            const [created] = await Plan.create([fields], { session: tx });
+            await writeAudit(req.user._id, "plan.allowance-configured", created._id, {
+                reason, after: { allowance: fields.sessionAllowance },
+            }, tx);
+            return created;
+        });
+    } else {
+        plan = await Plan.create(fields);
+    }
     if(!plan) throw new ApiError(400, "internal server error , wasn't able to create the desired plan!");
     return res
     .status(200)
@@ -45,35 +62,40 @@ const addPlan = asyncHandler(async(req,res) => {
 
 const editPlan = asyncHandler(async(req,res) => {
     const planId = req.params.planId;
-    const {basePrice,finalPrice,title,duration,bio
+    const {basePrice,finalPrice,title,duration,bio,sessionAllowance
         ,benefits // we will be needing to add benefits to add difreently cuz its a array
     } = req.body;
 
     const plan = await Plan.findById(planId);
-    if(
-        !basePrice &&
-        !finalPrice &&
-        !title &&
-        !duration && 
-        !bio
-    ){
-        throw new ApiError("at least one updated field is requied.")
+    if (!plan) throw new ApiError(404, "Plan not found");
+    if ([basePrice, finalPrice, title, duration, bio, sessionAllowance].every((value) => value === undefined)) {
+        throw new ApiError(400, "At least one updated field is required");
     }
-
-    const updatedPlan = await Plan.findByIdAndUpdate(planId,
-        {
-            $set:{
-                basePrice: basePrice || plan.basePrice || 0,
-                finalPrice: finalPrice ?? plan.finalPrice,
-                title: title ?? plan.title,
-                duration: duration ?? plan.duration,
-                bio: bio ?? plan.bio
-            }
-        },
-        {
-            new:true
-        }
-    )
+    const fields = {
+        basePrice: basePrice || plan.basePrice || 0,
+        finalPrice: finalPrice ?? plan.finalPrice,
+        title: title ?? plan.title,
+        duration: duration ?? plan.duration,
+        bio: bio ?? plan.bio,
+    };
+    let updatedPlan;
+    if (sessionAllowance !== undefined && sessionAllowance !== plan.sessionAllowance) {
+        if (plan.category !== "ONLINE_PT") throw new ApiError(400, "Session allowances apply only to Online PT plans");
+        requirePlanAllowanceAccess(req.user);
+        fields.sessionAllowance = validateAllowance(sessionAllowance);
+        const reason = text(req.body.allowanceReason, 500, "allowance reason");
+        updatedPlan = await mongoose.connection.transaction(async (tx) => {
+            const previous = await Plan.findById(planId).select("sessionAllowance").session(tx).lean();
+            if (!previous) throw new ApiError(404, "Plan not found");
+            const updated = await Plan.findByIdAndUpdate(planId, { $set: fields }, { new: true, runValidators: true, session: tx });
+            await writeAudit(req.user._id, "plan.allowance-changed", planId, {
+                reason, before: { allowance: previous.sessionAllowance ?? null }, after: { allowance: fields.sessionAllowance },
+            }, tx);
+            return updated;
+        });
+    } else {
+        updatedPlan = await Plan.findByIdAndUpdate(planId, { $set: fields }, { new: true });
+    }
 
     if(!updatedPlan) {
         throw new ApiError(500,"internal server error , wasn't able to update plan! contact developer");

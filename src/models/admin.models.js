@@ -152,6 +152,10 @@ const adminSchema = new mongoose.Schema(
           default: false
         }
       },
+      online_pt: {
+        allow: { type: Boolean, default: false },
+        isReadOnly: { type: Boolean, default: false },
+      },
       plans:{
         allow:{
           type: Boolean,

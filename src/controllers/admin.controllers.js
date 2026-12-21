@@ -139,7 +139,7 @@ export const getAAdmin = asyncHandler(async (req, res) => {
 
 
 const ALLOWED_PERMISSIONS = [
-  "members", "payments", "trainer", "attendance", "plans", "offers",
+  "members", "payments", "trainer", "attendance", "online_pt", "plans", "offers",
   "supplement", "sell_supplement", "coupons", "trainer_coupon",
   "expense", "assets", "check_in_qr", "workout_templates", "payments_in" , "all_payments" , "cafe_payments","cafe_all_items","cafe_admins","can_assign_workout","can_renew","can_assign_diet","can_change_trainer"
 ];

@@ -80,6 +80,9 @@ const healthProfileSchema = new mongoose.Schema(
       default: [],
     },
 
+    consentAt: Date,
+    trainingShareWith: { type: mongoose.Schema.Types.ObjectId, ref: "Trainer" },
+
     lastReviewedAt: {
       type: Date,
     },

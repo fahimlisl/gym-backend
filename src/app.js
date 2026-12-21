@@ -19,6 +19,7 @@ import cafeAdminRouter from "./routes/cafeAdmin.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import whatsAppRoutes from "./routes/whatsapp.routes.js";
 import mobileRouter from "./routes/mobile.routes.js";
+import { onlinePTAdmin, onlinePTTrainer, onlinePTMember, onlinePTWebhook } from "./routes/onlinePT.routes.js";
 
 const app = express();
 
@@ -46,6 +47,7 @@ app.use(cors({
 
 app.use(helmet());
 app.use(morgan("combined"));
+app.use("/api/v1/webhooks/stream/online-pt", onlinePTWebhook);
 app.use(
   express.urlencoded({
     limit: "16kb",
@@ -110,6 +112,9 @@ app.use(
 );
 
 
+app.use("/api/v1/admin/online-pt", onlinePTAdmin);
+app.use("/api/v1/trainer/online-pt", onlinePTTrainer);
+app.use("/api/v1/mobile/online-pt", onlinePTMember);
 app.use("/api/v1/admin", adminRouter);
 app.use("/api/v1/user", userRouter);
 app.use("/api/v1/general", generalRouter);
