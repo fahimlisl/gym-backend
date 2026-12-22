@@ -243,6 +243,7 @@ export function sessionView(session, visits) {
     member: publicPerson(session.member), trainer: publicPerson(session.trainer),
     memberAttended: session.memberAttended, trainerAttended: session.trainerAttended ?? false,
     actualDurationSeconds: session.actualDurationSeconds,
+    attendanceVerifiedAt: session.attendanceVerifiedAt ?? null,
     creditState: session.credit?.state ?? null,
     creditNeedsReview: Boolean(session.credit?.settledAt && creditOutcome(session) !== session.credit.state),
     ...(visits && {
@@ -282,10 +283,10 @@ export async function listSessions(role, actor, query) {
       clauses.push({ $or: [{ title: pattern }, { member: { $in: members } }, { trainer: { $in: trainers } }] });
     } else filter.title = pattern;
   }
-  if (query.scope === "history") filter.status = { $in: FINAL_STATUSES };
+  if (query.scope === "history") filter.status = { $in: [...FINAL_STATUSES, "verifying"] };
   else if (query.scope === "upcoming") filter.status = { $in: ["scheduled", "live"] };
   if (query.status) {
-    if (![...FINAL_STATUSES, "live", "scheduled"].includes(query.status)) throw new ApiError(400, "Invalid session status");
+    if (![...FINAL_STATUSES, "live", "scheduled", "verifying"].includes(query.status)) throw new ApiError(400, "Invalid session status");
     filter.status = query.status;
   }
   if (query.from || query.to) {
@@ -324,20 +325,18 @@ export async function sessionDetail(role, actor, id) {
   if (!row || (role === "trainer" && !await OnlinePTAssignment.exists({ trainer: actor, member: row.member?._id }))) {
     throw new ApiError(404, "Session not found");
   }
-  const visits = row.startedAt ? await OnlinePTPresence.find({ session: id }).sort({ joinedAt: 1 }).lean() : [];
+  const visits = row.startedAt ? await OnlinePTPresence.find({
+    session: id, ...(row.attendanceVerifiedAt && { verifiedByReport: true }),
+  }).sort({ joinedAt: 1 }).lean() : [];
   return sessionView(row.startedAt ? {
     ...row, ...attendanceSummary(visits, row.startedAt, row.endedAt ?? new Date(Math.min(Date.now(), +row.liveDeadline))),
   } : row, visits);
 }
 
-async function markEnded(session, when, tx) {
-  const visits = await OnlinePTPresence.find({ session: session._id }).session(tx).lean();
-  const attendance = attendanceSummary(visits, session.startedAt, when);
-  session.set({
-    ...attendance, endedAt: when, status: attendance.actualDurationSeconds > 0 ? "completed" : "missed",
-  });
-  await settleSessionCredit(session, tx);
-  await enqueue(session, "close-video", new Date(), tx);
+export async function markEnded(session, when, tx, close = true) {
+  session.set({ endedAt: when, status: "verifying" });
+  if (close) await enqueue(session, "close-video", new Date(), tx);
+  await enqueue(session, "verify-attendance", new Date(), tx);
 }
 
 export async function settleSessionCredit(session, tx) {

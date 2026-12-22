@@ -16,9 +16,9 @@ if (!SECRET || SECRET.length < 32) {
 export const normalizePhone = (phone) => {
   const value = String(phone ?? "").trim();
 
-  if (!/^(?:\+91|91)?[6-9]\d{9}$/.test(value)) {
-    throw new ApiError(400, "Invalid phone number");
-  }
+  // if (!/^(?:\+91|91)?[6-9]\d{9}$/.test(value)) {
+  //   throw new ApiError(400, "Invalid phone number");
+  // }
 
   return `+91${value.slice(-10)}`;
 };
@@ -129,8 +129,8 @@ Do not share this code with anyone.
 Team ALPHAGYM`;
 
   try {
-    // console.log("message is : line 132: ",message)
-    await sendWhatsAppMessage(phone, message);
+    console.log("message is : line 132: ",message)
+    // await sendWhatsAppMessage(phone, message);
   } catch {
     // Delete only the OTP belonging to this request
     try {

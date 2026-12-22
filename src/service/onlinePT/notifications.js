@@ -4,7 +4,7 @@ import {
 } from "../../models/onlinePT.models.js";
 import { date, notificationFor, sessionId } from "./policy.js";
 import { expireSession, locked, settleSessionCredit } from "./sessions.js";
-import { closeVideo } from "./video.js";
+import { closeVideo, verifyEndedAttendance } from "./video.js";
 
 export async function processOnlinePTJob(id) {
   const job = await OnlinePTOutbox.findById(id).lean();
@@ -14,6 +14,11 @@ export async function processOnlinePTJob(id) {
 
   if (job.kind === "close-video") {
     if (first?.endedAt && first.callType) await closeVideo(first);
+    await OnlinePTOutbox.updateOne({ _id: id }, { $set: { doneAt: new Date() } });
+    return;
+  }
+  if (job.kind === "verify-attendance") {
+    if (first?.endedAt && first.revision === job.revision) await verifyEndedAttendance(first);
     await OnlinePTOutbox.updateOne({ _id: id }, { $set: { doneAt: new Date() } });
     return;
   }

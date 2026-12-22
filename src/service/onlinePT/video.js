@@ -1,8 +1,11 @@
 import { StreamClient } from "@stream-io/node-sdk";
 import { ApiError } from "../../utils/ApiError.js";
+import { Trainer } from "../../models/trainer.models.js";
+import { User } from "../../models/user.models.js";
 import { OnlinePTSession, OnlinePTPresence, OnlinePTWebhookReceipt } from "../../models/onlinePT.models.js";
 import { attendanceSummary } from "./policy.js";
-import { changeSession, findLiveSession, liveSessionFor, locked, settleSessionCredit, streamUserId } from "./sessions.js";
+import { changeSession, findLiveSession, liveSessionFor, locked, markEnded, settleSessionCredit, streamUserId } from "./sessions.js";
+import { providerDate, readFinalAttendance } from "./attendance.js";
 
 const CALL_TYPE = "online_pt";
 const MEMBER_PERMISSIONS = new Set(["read-call", "join-call", "send-audio", "send-video"]);
@@ -38,7 +41,7 @@ function checkRoom({ call, members }, userIds) {
   }
 }
 
-export async function openVideoRoom(client, session) {
+export async function openVideoRoom(client, session, names = []) {
   try {
     const [{ grants }, { app }] = await Promise.all([
       client.video.getCallType({ name: CALL_TYPE }),
@@ -48,7 +51,9 @@ export async function openVideoRoom(client, session) {
       throw new ApiError(503, "Stream must enforce member-only access for Online PT");
     }
     const userIds = participantIds(session);
-    await client.upsertUsers(userIds.map((id) => ({ id, role: "user" })));
+    await client.upsertUsers(userIds.map((id, index) => ({
+      id, role: "user", ...(names[index] && { name: names[index] }),
+    })));
     const room = await client.video
       .call(CALL_TYPE, session.callId)
       .getOrCreate({
@@ -81,7 +86,13 @@ export async function openVideoRoom(client, session) {
 }
 
 export function startVideoSession(actor, id, body) {
-  return changeSession(actor, id, "start", body, "trainer", (session) => openVideoRoom(stream().provider, session));
+  return changeSession(actor, id, "start", body, "trainer", async (session) => {
+    const [trainer, member] = await Promise.all([
+      Trainer.findById(session.trainer).select("fullName").lean(),
+      User.findById(session.member).select("username").lean(),
+    ]);
+    return openVideoRoom(stream().provider, session, [trainer?.fullName, member?.username]);
+  });
 }
 
 export async function closeVideo(session) {
@@ -133,9 +144,51 @@ export async function videoCredentials(role, actor, id) {
   }
 }
 
-function providerDate(value) {
-  const result = value ? new Date(value) : null;
-  return result && Number.isFinite(+result) ? result : null;
+export async function verifyEndedAttendance(first) {
+  if (first.status !== "verifying") return;
+  const observed = await OnlinePTPresence.distinct("providerSessionId", { session: first._id });
+  const { provider: client } = stream();
+  const visits = await readFinalAttendance(client, first, observed);
+  if (!visits) throw new Error("Final Stream attendance is not ready");
+  await locked([`trainer:${first.trainer}`, `member:${first.member}`], async (tx) => {
+    const session = await OnlinePTSession.findById(first._id).session(tx);
+    if (session?.status !== "verifying" || session.revision !== first.revision) return;
+    const recorded = await OnlinePTPresence.find({ session: session._id, joinedAt: { $lt: session.endedAt } })
+      .select("providerSessionId role joinedAt leftAt").session(tx).lean();
+    if (recorded.some((proof) => (!proof.leftAt || proof.joinedAt < proof.leftAt) &&
+      !visits.some((visit) => visit.providerSessionId === proof.providerSessionId && visit.role === proof.role))) {
+      throw new Error("Stream attendance is missing a recorded participant");
+    }
+    if (visits.length) await OnlinePTPresence.bulkWrite(visits.map((visit) => ({
+      updateOne: { filter: { session: session._id, visitKey: visit.visitKey }, update: { $set: visit }, upsert: true },
+    })), { session: tx });
+    const attendance = attendanceSummary(visits, session.startedAt, session.endedAt);
+    session.set({
+      ...attendance, attendanceVerifiedAt: new Date(),
+      status: attendance.actualDurationSeconds > 0 ? "completed" : "missed",
+    });
+    await settleSessionCredit(session, tx);
+    await session.save({ session: tx });
+  });
+}
+
+const CLOCK_SKEW_MS = 5000;
+
+export function providerVisit(event, session, at) {
+  const participant = event.participant;
+  const userId = participant?.user?.id;
+  const role = userId === streamUserId("member", session.member) ? "member"
+    : userId === streamUserId("trainer", session.trainer) ? "trainer" : null;
+  const joined = providerDate(participant?.joined_at);
+  if (!role || !joined || +joined < +session.startedAt - CLOCK_SKEW_MS || +joined > +at + CLOCK_SKEW_MS ||
+    typeof participant.user_session_id !== "string" || !participant.user_session_id || participant.user_session_id.length > 200) return null;
+  const joinedAt = new Date(Math.max(+joined, +session.startedAt));
+  const visitKey = JSON.stringify([event.session_id, participant.user_session_id, joined.toISOString()]);
+  return { role, joinedAt, visitKey };
+}
+
+function webhookDiagnostic(result, type) {
+  if (process.env.ONLINE_PT_PERF === "1") console.info("[online-pt-webhook]", result, type ?? "");
 }
 
 export async function receiveVideoEvent(rawBody, headers) {
@@ -143,12 +196,14 @@ export async function receiveVideoEvent(rawBody, headers) {
   const deliveryId = headers["x-webhook-id"];
   if (headers["x-api-key"] !== key || typeof headers["x-signature"] !== "string" ||
       typeof deliveryId !== "string" || !/^[\w-]{1,128}$/.test(deliveryId) || !Buffer.isBuffer(rawBody)) {
+    webhookDiagnostic("invalid-headers");
     throw new ApiError(401, "Invalid video webhook");
   }
   let event;
   try {
     event = client.verifyAndParseWebhook(rawBody, headers["x-signature"]);
   } catch {
+    webhookDiagnostic("invalid-signature-or-body");
     throw new ApiError(401, "Invalid video webhook");
   }
   const kinds = ["call.session_participant_joined", "call.session_participant_left", "call.session_ended", "call.ended"];
@@ -157,54 +212,54 @@ export async function receiveVideoEvent(rawBody, headers) {
   if (!type || !id || extra !== undefined) return;
   const first = await OnlinePTSession.findOne({ callId: id, callType: type }).lean();
   const timestamp = providerDate(event.created_at);
-  if (!first?.startedAt || !timestamp || timestamp < first.startedAt || +timestamp > Date.now() + 60_000) return;
+  if (!first?.startedAt || !timestamp || +timestamp < +first.startedAt - CLOCK_SKEW_MS || +timestamp > Date.now() + 60_000) {
+    webhookDiagnostic("session-or-timestamp-rejected", event.type);
+    return;
+  }
 
-  await locked([`trainer:${first.trainer}`, `member:${first.member}`], async (tx) => {
-    if (await OnlinePTWebhookReceipt.exists({ _id: deliveryId }).session(tx)) return;
+  const result = await locked([`trainer:${first.trainer}`, `member:${first.member}`], async (tx) => {
+    if (await OnlinePTWebhookReceipt.exists({ _id: deliveryId }).session(tx)) return "duplicate";
     const session = await OnlinePTSession.findById(first._id).session(tx);
-    if (!session?.startedAt || (session.status !== "live" && !session.endedAt)) return;
-    await OnlinePTWebhookReceipt.create([{ _id: deliveryId }], { session: tx });
+    if (!session?.startedAt || (session.status !== "live" && !session.endedAt)) return "session-unavailable";
+    if (session.attendanceVerifiedAt) return "already-verified";
     const cutoff = session.endedAt ?? session.liveDeadline;
-    const at = new Date(Math.min(+timestamp, +cutoff));
+    const at = new Date(Math.max(+session.startedAt, Math.min(+timestamp, +cutoff)));
     const providerSessionId = typeof event.session_id === "string" && event.session_id.length <= 200 ? event.session_id : null;
     const closureKey = providerSessionId && `closure:${session.callId}:${providerSessionId}`;
+    const participantEvent = event.type.startsWith("call.session_participant_");
+    const visit = participantEvent ? providerVisit(event, session, at) : null;
+    if (event.type !== "call.ended" && (!closureKey || (participantEvent && !visit))) return "payload-rejected";
+    await OnlinePTWebhookReceipt.create([{ _id: deliveryId }], { session: tx });
     if (event.type === "call.ended") {
       if (session.status === "live") {
-        session.endedAt = at;
         session.revision++;
+        await markEnded(session, at, tx, false);
       }
       await OnlinePTPresence.updateMany({ session: session._id, leftAt: null, joinedAt: { $lte: at } },
         { $set: { leftAt: at } }, { session: tx });
     } else if (event.type === "call.session_ended") {
-      if (!closureKey) return;
       await OnlinePTWebhookReceipt.updateOne({ _id: closureKey }, { $min: { endedAt: at } }, { upsert: true, session: tx });
       await OnlinePTPresence.updateMany({
         session: session._id, providerSessionId, leftAt: null, joinedAt: { $lte: at },
       }, { $set: { leftAt: at } }, { session: tx });
     } else {
-      const participant = event.participant;
-      const userId = participant?.user?.id;
-      const role = userId === streamUserId("member", session.member) ? "member"
-        : userId === streamUserId("trainer", session.trainer) ? "trainer" : null;
-      const joined = providerDate(participant?.joined_at);
-      if (!role || !joined || joined < session.startedAt || joined > at ||
-          !closureKey || typeof participant.user_session_id !== "string" || participant.user_session_id.length > 200) return;
+      const { role, joinedAt, visitKey } = visit;
       const closure = await OnlinePTWebhookReceipt.findById(closureKey).select("endedAt").session(tx).lean();
-      if (closure?.endedAt < joined) return;
-      const leftAt = event.type.endsWith("_left") ? new Date(Math.min(+at, +(closure?.endedAt ?? at))) : closure?.endedAt;
-      const visitKey = JSON.stringify([providerSessionId, participant.user_session_id, joined.toISOString()]);
+      if (closure?.endedAt < joinedAt || joinedAt > cutoff) return "visit-outside-session";
+      const leftAt = event.type.endsWith("_left")
+        ? new Date(Math.max(+joinedAt, Math.min(+at, +(closure?.endedAt ?? at)))) : closure?.endedAt;
       await OnlinePTPresence.updateOne({ session: session._id, visitKey }, {
-        $setOnInsert: { role, providerSessionId, joinedAt: joined },
-        ...(leftAt && { $min: { leftAt } }),
+        $setOnInsert: { role, providerSessionId, joinedAt },
       }, { session: tx, upsert: true });
+      if (leftAt) await OnlinePTPresence.updateOne({
+        session: session._id, visitKey, $or: [{ leftAt: null }, { leftAt: { $gt: leftAt } }],
+      }, { $set: { leftAt } }, { session: tx });
     }
     const visits = await OnlinePTPresence.find({ session: session._id }).session(tx).lean();
     const attendance = attendanceSummary(visits, session.startedAt, session.endedAt ?? new Date(Math.min(Date.now(), +cutoff)));
     session.set(attendance);
-    if (session.endedAt) {
-      session.status = attendance.actualDurationSeconds > 0 ? "completed" : "missed";
-      await settleSessionCredit(session, tx);
-    }
     await session.save({ session: tx });
+    return "committed";
   });
+  webhookDiagnostic(result, event.type);
 }

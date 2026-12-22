@@ -20,7 +20,7 @@ const session = new Schema({
   startAt: { type: Date, required: true },
   endAt: { type: Date, required: true },
   status: {
-    type: String, enum: ["scheduled", "live", "completed", "cancelled", "missed"],
+    type: String, enum: ["scheduled", "live", "verifying", "completed", "cancelled", "missed"],
     default: "scheduled", required: true,
   },
   revision: { type: Number, default: 1 },
@@ -30,6 +30,7 @@ const session = new Schema({
   requestFingerprint: { type: String, required: true },
   startedAt: Date,
   endedAt: Date,
+  attendanceVerifiedAt: Date,
   liveDeadline: Date,
   cancelledAt: Date,
   cancellationReason: String,
@@ -58,6 +59,7 @@ const presence = new Schema({
   providerSessionId: String,
   joinedAt: Date,
   leftAt: Date,
+  verifiedByReport: Boolean,
 }, { timestamps: true });
 presence.index({ session: 1, visitKey: 1 }, { unique: true });
 

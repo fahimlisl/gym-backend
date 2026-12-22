@@ -49,7 +49,8 @@
     "qrcode-terminal": "^0.12.0",
     "qrcode.react": "^4.2.0",
     "razorpay": "^2.9.6",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4"
   },
   "allowScripts": {
     "@tensorflow/tfjs-node@4.22.0": true

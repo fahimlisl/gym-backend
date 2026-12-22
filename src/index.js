@@ -1,6 +1,7 @@
 import dotenv from "dotenv"
 import app from "./app.js";
 import { connectDB } from "./db/index.js";
+import { attachRealtime } from "./service/realtime.js";
 
 // invoking cron methods just when the server starts
 import { connectRedis } from "./utils/redis.js";
@@ -19,9 +20,10 @@ await connectRedis();
 
 connectDB()
 .then(() => {
-    app.listen(process.env.PORT || 3030 , () => {
+    const server = app.listen(process.env.PORT || 3030 , () => {
         console.log(`server is listening on port ${process.env.PORT || 3030}`)
     })
+    attachRealtime(server);
 })
 .catch((err) => {
     console.log(`got error in main src/index.js , error : ${err}`)
